@@ -1,6 +1,9 @@
 #include "default.hpp"
 
 namespace unit {
+    constexpr uint8_t name = 0x02; // roverのID（仮）
+    constexpr uint8_t add = 0x09; // 重複しなければなんでもいい。
+    
     constexpr uint8_t SPLASH_PIN = 12;
     timer run_timer = new timer(0);
 
@@ -8,8 +11,7 @@ namespace unit {
       run_timer.restart(time * 1000); // s -> ms
     }
 
-    constexpr uint8_t name = 0x02; // roverのID（仮）
-    constexpr uint8_t add = 0x09; // 重複しなければなんでもいい。
+
     
     void mist_run() {
       if (run_timer.check()) {

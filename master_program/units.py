@@ -81,4 +81,24 @@ class mist(units):
         self.ins.send(mist.SET_TIME, time)
 
     def stop(self) -> None:
-        self.ins.send(rover.SET_TIME, 0)
+        self.ins.send(mist.SET_TIME, 0)
+
+class sensor(units):
+    GET_INFO = 3
+    def __init__(self,slave_instance):
+        super().__init__(slave_instance)
+
+    def spray(self) -> None:
+        self.ins.send(mist.GET_INFO)
+
+class fan(units):
+    SET_TIME = 3
+
+    def __init__(self,slave_instance):
+        super().__init__(slave_instance)
+
+    def fan(self, time:int) -> None:
+        self.ins.send(fan.SET_TIME, time)
+
+    def stop(self) -> None:
+        self.ins.send(fan.SET_TIME, 0)

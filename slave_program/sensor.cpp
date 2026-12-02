@@ -1,15 +1,9 @@
 #include "default.hpp"
 #include <Adafruit_BME280.h>
 
-"""
-
-実装中です。
-
-
-"""
 namespace unit {
-    constexpr uint8_t name = 0x01; // roverのID（仮）
-    constexpr uint8_t add = 0x08; // 重複しなければなんでもいい。
+    constexpr uint8_t name = 0x03; // roverのID（仮）
+    constexpr uint8_t add = 0x0a; // 重複しなければなんでもいい。
 
     uint8_t BMP_ID = 0x76 // 初期値として0x76に設定
     float raw_temp; // ℃
@@ -47,13 +41,14 @@ namespace unit {
     }
 
     void data_receive(uint8_t _=0) {
+      calculat();
       i2c::result_set(temp, pres);
     }
     
-
     void setup() {
       _BME();
 
+      new task("気象データを返す",data_receive);
     }
 };
 
@@ -68,6 +63,7 @@ void setup() {
 }
 
 timer sleep_modoki = new timer(20);
+timer get_data = new timer(200);
 
 void loop() {
     // タイマー用変数の更新
@@ -75,6 +71,10 @@ void loop() {
 
     if (sleep_modoki.check()) {
         i2c::run_program();
-        unit::rover_run();
+    }
+
+    if (get_data.check()) {
+        unit::BME_get();
+        unit::calculat();
     }
 }

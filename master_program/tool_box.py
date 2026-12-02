@@ -29,6 +29,8 @@ def id_to_name(num):
     units_dict = {
         1:"rover",
         2:"mist",
+        3:"sensor",
+        4:"fan"
 
     }
     unit_name = units_dict.get(num)

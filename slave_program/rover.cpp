@@ -1,6 +1,9 @@
 #include "default.hpp"
 
 namespace unit {
+    constexpr uint8_t name = 0x01; // roverのID（仮）
+    constexpr uint8_t add = 0x08; // 重複しなければなんでもいい。
+    
     // ピン配置の定義
     constexpr int FRONT_R = 11; // 前進のPIN1
     constexpr int BACK_R = 12; // 後退のPIN1
@@ -11,25 +14,26 @@ namespace unit {
     bool left = true;
     uint8_t duty = 255; // 255の値が100%
     timer run_timer = new timer(0);
+    
 
     void set_time(uint8_t time) {
       run_timer.restart(time * 1000); // s -> ms
     }
   
     void change_direction(uint8_t bool_num) {
-      if(bool_num = 0) {
+      if(bool_num == 0) {
         right = false;
         left = false;
         
-      } else if (bool_num = 1) {
+      } else if (bool_num == 1) {
         right = true;
         left = false;
         
-      } else if (bool_num = 2) {
+      } else if (bool_num == 2) {
         right = false;
         left = true;
         
-      } else if (bool_num = 3) {
+      } else if (bool_num == 3) {
         right = true;
         left = true;
       }
@@ -42,10 +46,6 @@ namespace unit {
     void how_speed(uint8_t _) {
       i2c::result_set(duty);
     }
-  
-
-    constexpr uint8_t name = 0x01; // roverのID（仮）
-    constexpr uint8_t add = 0x08; // 重複しなければなんでもいい。
 
     void setup() {
       pinMode(FRONT_R, OUTPUT);
@@ -57,7 +57,6 @@ namespace unit {
       new task("進行方向を設定。引数は 0b Left Right。",change_direction);
       new task("速度設定。0~255で指定",set_speed);
       new task("現在の速度を返信",how_speed);
-      
     }
   
     void _rover_stop() {
