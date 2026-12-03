@@ -40,7 +40,6 @@ public:
 };
 uint8_t task::_count = 0;
 static task* task::inst_list[task::MAX_TASK];
-bool goal_flag = false;
 
 
 
@@ -59,22 +58,27 @@ public:
 
     bool check() {
         if (mil - this->start >= this->blank) {
-            goal_flag = true;
             return true;
         } else {
             return false;
         }
     }
-    
+
+    bool clock() {
+      if(check()) {
+        restart(this->blank);
+        return true;
+      } else {
+        return false;
+      }
+    }
+
     void restart(uint32_t blank) {
-        goal_flag = true;
         this->blank = blank;
         this->start = mil;
     }
 };
 uint32_t timer::mil = 0;
-
-
 
 namespace i2c {
     uint8_t job_id;
