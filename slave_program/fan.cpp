@@ -47,7 +47,7 @@ void loop() {
     // タイマー用変数の更新
     timer::mil = millis();
 
-    if (sleep.clock()) {
+    if (sleep.rcheck()) {
         i2c::run_program();
         unit::fan_run();
     }

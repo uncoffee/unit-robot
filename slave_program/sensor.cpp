@@ -69,11 +69,11 @@ void loop() {
     // タイマー用変数の更新
     timer::mil = millis();
 
-    if (sleep_modoki.check()) {
+    if (sleep_modoki.rcheck()) {
         i2c::run_program();
     }
 
-    if (get_data.check()) {
+    if (get_data.rcheck()) {
         unit::BME_get();
         unit::calculat();
     }
