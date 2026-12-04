@@ -64,7 +64,7 @@ public:
         }
     }
 
-    bool clock() {
+    bool rcheck() {
       if(check()) {
         restart(this->blank);
         return true;
@@ -81,13 +81,13 @@ public:
 uint32_t timer::mil = 0;
 
 namespace i2c {
-    uint8_t job_id;
-    uint8_t set_value;
+    volatile uint8_t job_id;
+    volatile uint8_t set_value;
 
-    uint8_t fir_byte;
-    uint8_t sec_byte;
+    volatile uint8_t fir_byte;
+    volatile uint8_t sec_byte;
     
-    bool i2c_flag;
+    volatile bool i2c_flag;
     
     // 受信処理
     void receiveEvent(int howMany) {

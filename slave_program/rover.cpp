@@ -108,7 +108,7 @@ void loop() {
     // タイマー用変数の更新
     timer::mil = millis();
 
-    if (sleep_modoki.check()) {
+    if (sleep_modoki.rcheck()) {
         i2c::run_program();
         unit::rover_run();
     }
