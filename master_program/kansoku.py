@@ -19,12 +19,12 @@ class kansoku:
 
 
 
-a = kansoku()
-
-@a.add_func
-def check(func):
-    print(func())
-
 
 if __name__ == "__main__":
+    a = kansoku()
+
+    @a.add_func
+    def check(func):
+        print(func())
+
     check()
