@@ -7,9 +7,3 @@ class thsensor:
         temp = self.bmp280.get_temperature()
         pres = self.bmp280.get_pressure()
         return {"temp":temp, "pres":pres}
-
-if __name__ == "__main__":
-    a = kansoku()
-    a.getdata()
-
-    check()
