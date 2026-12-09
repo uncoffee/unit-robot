@@ -1,21 +1,11 @@
 import cv2
 from ultralytics import YOLO
 
-class YOLOCamera:
-    def __init__(self, threshold:float=0.80, model_path:str="yolov8n.pt", camera_id:int=0): #open-cvでやってみたけど微妙だった。
-        print(f"YOLOモデル ({model_path}) をロード中...")
+class camera_funcs:
+    def __init__(self, threshold:float=0.80, model_path:str="yolov8n.pt", camera_func):
+        self.camera_func = camera_func
         self.model = YOLO(model_path)
         self.threshold = threshold
-        self.camera_id = camera_id
-        
-    def __enter__(self):
-        self.cap = cv2.VideoCapture(self.camera_id)
-        if not self.cap.isOpened():
-            raise RuntimeError("カメラを開けませんでした。")
-
-    def __exit__(self, *args):
-        if self.cap is not None: #isの使い方覚えようね。
-            self.cap.release()
 
     def search_human(self) -> dict | None: # "shape":画像のXYサイズ,"persons"X座標が昇順になったXY座標のリスト。
         ret, frame = self.cap.read()
@@ -65,54 +55,3 @@ class YOLOCamera:
                 break
 
         return {"xy":[x,y], "syouten":pixel_height}
-
-
-    def serch_value_func(self, m, func):
-        self.m = m
-
-        def wrapper(*args, **keywords):
-            with self:
-                result = func(self.search_human, *args, **keywords) # resultいりますかね？行動ログとか作るんかね？俺は嫌だよ。
-
-            return result
-        return wrapper
-
-    def add_func(self, func):
-        def wrapper(*args, **keywords):
-            with self:
-                result = func(self.serch_value, *args, **keywords) # resultいりますかね？行動ログとか作るんかね？俺は嫌だよ。
-
-            return result
-        return wrapper
-
-
-import time
-
-camera_inst = YOLOCamera(threshold=0.70)
-@camera_inst.add_func
-def camera_check(camera):
-    while True:
-        result = camera()
-        print(result)
-
-        persons_dict = result["persons"]
-
-        if not persons_dict == []:
-            print(result)
-
-            if 290 < persons_dict[0][0] < 330:
-                print("映ったよ")
-                break
-
-        time.sleep(1)
-
-
-camera_inst = YOLOCamera(threshold=0.70)
-@camera_inst.serch_value_func(1)
-def value_serch(func):
-    print(func)
-
-
-
-if __name__ == "__main__":
-    camera_check()

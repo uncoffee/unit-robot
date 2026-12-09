@@ -48,6 +48,7 @@ class decoder:
     def add_func(self, set_func):
         self.set_func[set_func["name"]] = set_func["object"]
 
+    # 処理重いって？ご愛敬！
     def opener(self, names, func, *args, **keywords):
         
         if names == []:
@@ -61,7 +62,7 @@ class decoder:
             names.pop(0)
             return self.opener(names, func, *args, **keywords)
 
-    def onfunc(self, func):
+    def ondef(self, func):
         def wrapper(*args, **keywords):
             names = list(self.set_func.keys())
             print(names)
@@ -78,7 +79,7 @@ if __name__ == "__main__":
     deco.add_func({"name":"a", "object":a})
     deco.add_func({"name":"b", "object":b})
 
-    @deco.onfunc
+    @deco.ondef
     def check(funcs):
         print(funcs)
         funcs["a"]()

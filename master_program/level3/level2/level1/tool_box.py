@@ -8,7 +8,7 @@ class custom_print:
         if self.pri_bool:
             print(text)
 
-def create_instance(file_name:str, object_name:str, *args:any):
+def create_instance(file_name:str, object_name:str, *args:any, **kwargs:any):
     try:
         # 1. 文字列からモジュールを動的にインポート
         module = importlib.import_module(file_name)
@@ -18,8 +18,7 @@ def create_instance(file_name:str, object_name:str, *args:any):
         
         # 3. 取得したクラスをインスタンス化して返す
         # (*args, **kwargs を渡すことで、引数があるコンストラクタにも対応)
-        print(*args)
-        instance = TargetClass(*args)
+        instance = TargetClass(*args, **kwargs)
         return instance
     
     except AttributeError:

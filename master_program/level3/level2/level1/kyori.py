@@ -1,5 +1,9 @@
+# うまくいかなかったため、封印
+
+"""
 import cv2
 from ultralytics import YOLO
+
 
 # YOLOv8nモデルの読み込み
 model = YOLO("yolov8n.pt")
@@ -32,3 +36,5 @@ while cap.isOpened():
             if pixel_height > 0:
                 distance_cm = (KNOWN_HEIGHT * FOCAL_LENGTH) / pixel_height
                 distance_m = distance_cm / 100.0
+
+"""
