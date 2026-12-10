@@ -1,3 +1,4 @@
+from start_up import setup
 from ultralytics import YOLO
 
 class human_ditect:

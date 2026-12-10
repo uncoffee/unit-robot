@@ -11,6 +11,7 @@ class camera:
     def __enter__(self):
         camera.cap = cv2.VideoCapture(self.camera_id)
         if not camera.cap.isOpened():
+            print("カメラの起動に失敗しました")
             return None
 
         else:
