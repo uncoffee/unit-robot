@@ -1,7 +1,7 @@
 from i2c import I2C_class, scan_i2c_bus
 from tool_box import create_instance, custom_print, id_to_name
 from units import UnitsDict    
-        
+
 class setup:
     set_func = {}
     enter_dict = {}
