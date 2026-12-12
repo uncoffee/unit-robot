@@ -1,13 +1,5 @@
 import importlib
 
-class custom_print:
-    def __init__(self, pri_bool:bool=False):
-        self.pri_bool = pri_bool
-
-    def p(self, text:str):
-        if self.pri_bool:
-            print(text)
-
 def create_instance(file_name:str, object_name:str, *args:any, **kwargs:any):
     try:
         # 1. 文字列からモジュールを動的にインポート

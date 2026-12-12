@@ -2,30 +2,32 @@ import cv2
 import time
 from ultralytics import YOLO
 class camera:
-    cap: any # 型名がわからない
-    result_time = 0: int
+    cap = None
+    result_time = 0
     result_img: any # 型名がわからない
     cap_blank = 0.3
-    functions = {}
     
-    def __init__(self, camera_id:int=0, cap_blank:int=0): #open-cvでやってみたけど微妙だった。
+    def __init__(self, camera_id:int=0, cap_blank:float=0.3): #open-cvでやってみたけど微妙だった。
         self.camera_id = camera_id
-        camera.functions["cap_img"] = self.cap_img
+        self.cap_blank = cap_blank
+        self.functions = {}
+        self.functions["cap_img"] = self.cap_img
         
     def __enter__(self):
-        
-        if camera.cap == None:
-            camera.cap = cv2.VideoCapture(self.camera_id)
-            if not camera.cap.isOpened():
+        if self.cap is None:
+            self.cap = cv2.VideoCapture(self.camera_id, cv2.CAP_V4L2)
+            if not self.cap.isOpened():
                 print("カメラの起動に失敗しました")
+                self.cap = None
                 return None
 
-        return self.get_img
+        return self.functions
 
     def __exit__(self, *args):
         try:
             if self.cap is not None: #isの使い方覚えようね。
                 self.cap.release()
+                self.cap = None
 
         except:
             pass
@@ -39,14 +41,10 @@ class camera:
         return self.result_img
 
 class human_ditect(camera):
-    def __init__(self, threshold:float=0.80, model_path:str="yolov8n.pt"):
-        self.model = YOLO(model_path)
-        self.threshold = threshold
-        human_ditect.functions["ditect_to_dict"] = self.ditect_to_dict
-        human_ditect.functions["ditect_to_bool"] = self.ditect_to_bool
-
     def ditect_to_dict(self, reverse:bool=False) -> dict | None: # "shape":画像のXYサイズ,"persons"X座標が昇順になったXY座標のリスト。
         ret, frame = self.cap_img()
+        if not ret or frame is None:
+            return None
 
         # classes=[0] がperson
         result = self.model.predict(frame, classes=[0], conf=self.threshold)[0]
@@ -62,15 +60,17 @@ class human_ditect(camera):
 
     def ditect_to_bool(self, x_spot:int | str="", margin:int=50) -> bool:
         ret, frame = self.cap_img()
+        if not ret or frame is None:
+            return False
         if type(x_spot) == str:
             if x_spot == "left":
                 x_spot = 0
 
             elif x_spot == "right":
-                x_spot = frame[1]
+                x_spot = frame.shape[1]
 
             else:
-                x_spot = frame[1] / 2 #画面中央が実質初期値
+                x_spot = frame.shape[1] / 2 #画面中央が実質初期値
 
         # classes=[0] がperson
         result = self.model.predict(frame, classes=[0], conf=self.threshold)[0]
@@ -83,3 +83,10 @@ class human_ditect(camera):
                 return True
 
         return False
+
+    def __init__(self, threshold:float=0.80, model_path:str="yolov8n.pt", camera_id:int=0, cap_blank:float=0.3):
+        super().__init__(camera_id, cap_blank)
+        self.model = YOLO(model_path)
+        self.threshold = threshold
+        self.functions["ditect_to_dict"] = self.ditect_to_dict
+        self.functions["ditect_to_bool"] = self.ditect_to_bool
