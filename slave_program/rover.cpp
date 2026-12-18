@@ -102,13 +102,13 @@ void setup() {
     task::show();
 }
 
-timer sleep_modoki = new timer(20);
+timer run_timer(20);
 
 void loop() {
     // タイマー用変数の更新
     timer::mil = millis();
 
-    if (sleep_modoki.rcheck()) {
+    if (run_timer.rcheck()) {
         i2c::run_program();
         unit::rover_run();
     }

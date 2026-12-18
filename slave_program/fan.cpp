@@ -1,5 +1,4 @@
 #include "default.hpp"
-#include "led_checker"
 
 namespace unit {
     constexpr uint8_t name = 0x04; // roverのID（仮）
@@ -17,12 +16,10 @@ namespace unit {
     void fan_run() {
       if (run_timer.check()) {
         analogWrite(FAN_PIN, 0);
-        led.off();
         return;
       }
 
       analogWrite(FAN_PIN, 255);
-      led.red();
     }
 
     void setup() {
@@ -41,13 +38,13 @@ void setup() {
     task::show();
 }
 
-timer pro_clock = new timer(20);
+timer run_timer(20);
 
 void loop() {
     // タイマー用変数の更新
     timer::mil = millis();
 
-    if (sleep.rcheck()) {
+    if (run_timer.rcheck()) {
         i2c::run_program();
         unit::fan_run();
     }

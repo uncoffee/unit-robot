@@ -5,7 +5,7 @@ namespace unit {
     constexpr uint8_t name = 0x03; // roverのID（仮）
     constexpr uint8_t add = 0x0a; // 重複しなければなんでもいい。
 
-    uint8_t BMP_ID = 0x76 // 初期値として0x76に設定
+    uint8_t BME_ID = 0x76; // 初期値として0x76に設定
     float raw_temp; // ℃
     float raw_hum; // %
     float raw_pres; // hPa
@@ -15,9 +15,9 @@ namespace unit {
     uint16_t pres;
 
     void BME_get() {
-      raw_temp = bmp.readTemperature(); // 温度
+      raw_temp = bme.readTemperature(); // 温度
       raw_hum = bme.readHumidity(); // 湿度
-      raw_pres = bmp.readPressure(); // 気圧
+      raw_pres = bme.readPressure(); // 気圧
     }
 
     void calculat() {
@@ -27,12 +27,12 @@ namespace unit {
     }
 
     bool _BME() {
-      if (bmp.begin(BMP_ID)) {
+      if (bme.begin(BME_ID)) {
         return true;
       }
-      BMP_ID = 0x77
+      BME_ID = 0x77
 
-      if (bmp.begin(BMP_ID)) {
+      if (bme.begin(BME_ID)) {
         return true;
       }
 
@@ -62,14 +62,14 @@ void setup() {
     task::show();
 }
 
-timer sleep_modoki = new timer(20);
-timer get_data = new timer(200);
+timer run_timer(20);
+timer get_data(200);
 
 void loop() {
     // タイマー用変数の更新
     timer::mil = millis();
 
-    if (sleep_modoki.rcheck()) {
+    if (run_timer.rcheck()) {
         i2c::run_program();
     }
 
