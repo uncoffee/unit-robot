@@ -16,7 +16,7 @@ def create_instance(file_name:str, object_name:str, *args:any, **kwargs:any):
     except AttributeError:
         print(f"エラー: クラス '{object_name}' がモジュール内に見つかりません。")
 
-def id_to_name(num):
+def id_to_name(num:int) -> str:
     units_dict = {
         1:"rover",
         2:"mist",
@@ -26,6 +26,15 @@ def id_to_name(num):
     }
     unit_name = units_dict.get(num)
     return unit_name
+
+def list_mage(lisob:list[int]) -> str:
+    result = ""
+    for i in lisob:
+        result += f"{bin(i)}"
+
+    return result
+        
+
 
         
 

@@ -5,7 +5,34 @@
 #include <Wire.h>
 #include <avr/wdt.h>
 
+uint32_t generateRandom16Bits() {
+    // 0〜31の配列を用意（固定長なのでメモリ安全）
+    uint8_t indices[32];
+    for (uint8_t i = 0; i < 32; i++) {
+        indices[i] = i;
+    }
 
+    uint32_t result = 0;
+
+    // 16回だけランダムに選んで、選ばれた場所と後ろの要素を入れ替える
+    // （32回全部シャッフルする必要がないためさらに高速）
+    for (uint8_t i = 0; i < 16; i++) {
+        // i 〜 31 の範囲からランダムにインデックスを選ぶ
+        uint8_t j = random(i, 32);
+
+        // 選んだビット位置を取り出す
+        uint8_t bit_pos = indices[j];
+
+        // 選ばれた要素を先頭側(i)と入れ替えて、次からは選ばれないようにする
+        indices[j] = indices[i];
+        indices[i] = bit_pos;
+
+        // 該当ビットを1にする（1UL = unsigned long 32ビットの1）
+        result |= (1UL << bit_pos);
+    }
+
+    return result;
+}
 
 class task {
 private:
@@ -40,8 +67,6 @@ public:
 };
 uint8_t task::_count = 0;
 static task* task::inst_list[task::MAX_TASK];
-
-
 
 class timer {
 private:
@@ -163,6 +188,7 @@ namespace default_program {
         new task("自分の役職を発表", name);
         new task("13pinのライト", led);
         new task("rebootします", reboot);
+        randomSeed(analogRead(A0));
     }
 }
 

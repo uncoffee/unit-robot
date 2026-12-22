@@ -1,42 +1,47 @@
 from i2c import I2C_class
-
+from tool_box import list_mage
 
 class UnitsDict(dict):
-    def apply_all(self, action) -> None:
+    def _apply(self, action) -> None:
         for unit in self.values():
             action(unit)
 
     def reboot(self) -> None:
-        self.apply_all(lambda unit: unit.reboot())
+        self._apply(lambda unit: unit.reboot())
 
     def led(self,switch:bool):
-        self.apply_all(lambda unit: unit.led(switch))
+        self._apply(lambda unit: unit.led(switch))
 
-"""
-これを使いまわして増やしてくれ。
-class UNIT_NAME(units):
-    def __init__(self,slave_instance):
-        super().__init__(slave_instance)
-"""
 class units:
-    neet_add = 0x08
-    WHO = 0
-    REBOOT = 2
+    NEET_ADD = 0x08
+    COLLISION_CHECK = 0
+    CHECK_BYTES = 4
+    WHO = 1
+    LED = 2
+    REBOOT = 3
 
-    def __init__(self, add:int=units.neet_add):
+    def __init__(self, add:int=units.NEET_ADD):
         self.i2c = I2C_class(add)
 
-    def who(self) -> int:
-        self.i2c.ask()
+    def collision_check(self) -> bool:
+        list_mage(self.i2c.ask(COLLISION_CHECK,read_byte=CHECK_BYTES))
+        bits = str(int(, 2))
+        if bits.count("1") == len(bits) / 2:
+            return True
 
-    def reboot(self) -> None:
-        self.ins.send(2) #強制停止
+        return False
+
+    def who(self) -> int:
+        return self.i2c.ask(WHO)
 
     def led(self,switch:bool) -> None:
         if (switch):
-            self.ins.send(1,1)
+            self.ins.send(LED,1)
         else:
-            self.ins.send(1,0)
+            self.ins.send(LED,0)
+
+    def reboot(self) -> None:
+        self.ins.send(REBOOT)
 
 class rover(units):
     DIRECTION_GO  = 3 # 0b11

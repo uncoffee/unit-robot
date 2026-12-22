@@ -70,19 +70,22 @@ class decoder:
         return wrapper 
     
 if __name__ == "__main__":
-    inst = counter()
-    a = kansoku(inst,"a")
-    b = kansoku(inst,"b")
+    int1 = 256
+    bits = bin(int1)
+    print(bits.count("1"))
+    # inst = counter()
+    # a = kansoku(inst,"a")
+    # b = kansoku(inst,"b")
 
-    deco = decoder()
+    # deco = decoder()
 
-    deco.add_func({"name":"a", "object":a})
-    deco.add_func({"name":"b", "object":b})
+    # deco.add_func({"name":"a", "object":a})
+    # deco.add_func({"name":"b", "object":b})
 
-    @deco.ondef
-    def check(funcs):
-        print(funcs)
-        funcs["a"]()
-        funcs["b"]()
+    # @deco.ondef
+    # def check(funcs):
+    #     print(funcs)
+    #     funcs["a"]()
+    #     funcs["b"]()
 
-    check()
+    # check()
