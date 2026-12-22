@@ -1,3 +1,6 @@
+from i2c import I2C_class
+
+
 class UnitsDict(dict):
     def apply_all(self, action) -> None:
         for unit in self.values():
@@ -16,8 +19,15 @@ class UNIT_NAME(units):
         super().__init__(slave_instance)
 """
 class units:
-    def __init__(self, slave_instance):
-        self.ins = slave_instance
+    neet_add = 0x08
+    WHO = 0
+    REBOOT = 2
+
+    def __init__(self, add:int=units.neet_add):
+        self.i2c = I2C_class(add)
+
+    def who(self) -> int:
+        self.i2c.ask()
 
     def reboot(self) -> None:
         self.ins.send(2) #強制停止

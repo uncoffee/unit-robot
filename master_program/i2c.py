@@ -3,6 +3,7 @@ import time
 
 class I2C_class:
     sleep = 0.1
+    write_byte = 2
     read_byte = 2
     master_id = 1
     retry = 5
@@ -11,10 +12,21 @@ class I2C_class:
     def __init__(self, slave_id:int | None=None):
         self.slave_id = slave_id
 
-    def send(self, fir_byte:int, sec_byte:int=0) -> bool:
+    def send(self, send_bytes:list) -> bool:
         time.sleep(I2C_class.sleep)
-        print(f"{fir_byte}, {sec_byte}")
-        if not (0 <= fir_byte <= 0xff) or not (0 <= sec_byte <= 0xff):
+        if len(send_bytes) == 0:
+            raise ValueError("何も入力されていません")
+
+        elif len(send_bytes) > I2C_class.write_byte:
+            raise ValueError("入力データが規定を超過しています")
+
+        for _ in range(len(send_bytes) - I2C_class.write_byte):
+            send_bytes.append(0)
+
+        fir = send_bytes[0]
+        sec = send_bytes[1]
+        
+        if not (0 <= fir <= 0xff) or not (0 <= sec <= 0xff):
             print(f"[Error] Failed to send to {self.slave_id}: 引数一つ目もしくは二つ目の値は0x00~0xff以内である必要があります")
             return False
 
@@ -22,8 +34,8 @@ class I2C_class:
         for _ in range(I2C_class.retry):
             try:
                 with SMBus(I2C_class.master_id) as bus:
-                    bus.write_byte_data(self.slave_id, fir_byte, sec_byte)
-                print(f"[Success] Sent to {self.slave_id}: '{fir_byte}', '{sec_byte}'")
+                    bus.write_byte_data(self.slave_id, fir, sec)
+                print(f"[Success] Sent to {self.slave_id}: '{fir}', '{sec}'")
                 return True
             except Exception as e:
                 last_err = e
@@ -32,13 +44,13 @@ class I2C_class:
         print(f"[Error] Failed to send to {self.slave_id}: {last_err}")
         return False
 
-    def read(self) -> list | None:
+    def read(self, byte=I2C_class.read_byte) -> list | None:
         time.sleep(I2C_class.sleep)
         last_err = None
         for _ in range(I2C_class.retry):
             try:
                 with SMBus(I2C_class.master_id) as bus:
-                    msg = i2c_msg.read(self.slave_id, I2C_class.read_byte)
+                    msg = i2c_msg.read(self.slave_id, byte)
                     bus.i2c_rdwr(msg)
                     return list(msg)
             except Exception as e:
@@ -48,10 +60,10 @@ class I2C_class:
         print(f"[Error] Failed to read from {self.slave_id}: {last_err}")
         return None
 
-    def ask(self, fir_byte:int, sec_byte:int=0x00) -> list | None:
-        if not self.send(fir_byte, sec_byte):
+    def ask(self, write:list, read:int=I2C_class.read_byte) -> list | None:
+        if not self.send(write):
             return None
-        return self.read()
+        return self.read(byte=read)
 
 def scan_i2c_bus(bus_number=1, retries=3):
     devices = set()
