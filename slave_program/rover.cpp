@@ -1,8 +1,7 @@
 #include "default.hpp"
 
 namespace unit {
-    constexpr uint8_t name = 0x01; // roverのID（仮）
-    constexpr uint8_t add = 0x08; // 重複しなければなんでもいい。
+    constexpr uint8_t job_id = 0x01; // roverのID（仮）
     
     // ピン配置の定義
     constexpr int FRONT_R = 11; // 前進のPIN1
@@ -13,11 +12,10 @@ namespace unit {
     bool right = true;
     bool left = true;
     uint8_t duty = 255; // 255の値が100%
-    timer run_timer = new timer(0);
+    timer run_timer(0);
     
-
     void set_time(uint8_t time) {
-      run_timer.restart(time * 1000); // s -> ms
+      run_timer.restart((uint32_t)time * 1000UL); // s -> ms
     }
   
     void change_direction(uint8_t bool_num) {
@@ -44,7 +42,7 @@ namespace unit {
     }
 
     void how_speed(uint8_t _) {
-      i2c::result_set(duty);
+      i2c::send_one(duty);
     }
 
     void setup() {
@@ -90,14 +88,9 @@ namespace unit {
     }
 }
 
-
-
 void setup() {
-    // 名前の変更とスレーブアドレスの設定は info() 関数を経由して行う　スレーブアドレスはI2Cのクラスで設定しろよ？うるせええ default_programは半神のクラスなんだよ！
-    default_program::info(unit::name, unit::add);
-    
     // セットアップ実行
-    default_program::setup();
+    default_program::setup(unit::job_id);
     unit::setup();
     task::show();
 }

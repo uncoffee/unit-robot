@@ -31,7 +31,13 @@ class I2C_class:
         print(f"[Error] Failed to send to {self.slave_id}: {last_err}")
         return False
 
-    def read(self, byte=I2C_class.read_byte) -> list[int] | None:
+    def read(self, byte:int | None=None) -> list[int] | None:
+        if byte is None:
+            byte = I2C_class.read_byte
+        if byte > 32:
+            print("受け取れるデータは`32`Byteが上限です") #多分これ無くても、ライブラリのエラーで落ちるけど。
+            return None
+
         time.sleep(I2C_class.sleep)
         last_err = None
         for _ in range(I2C_class.retry):
@@ -47,18 +53,18 @@ class I2C_class:
         print(f"[Error] Failed to read from {self.slave_id}: {last_err}")
         return None
 
-    def ask(self, fir:int, sec:int=0, read_byte:int=I2C_class.read_byte) -> list[int] | None:
+    def ask(self, fir:int, sec:int=0, read_byte:int | None=None) -> list[int] | None:
         if not self.send(fir,sec):
             return None
-        return self.read(byte=read)
+        return self.read(read_byte)
 
-def scan_i2c_bus(bus_number=1, retries=3):
+def scan_i2c_bus(bus_number:int=1, retries:int=1, min_add=0x08, max_add=0x78) -> set[str]:
     devices = set()
     # I2Cバスを開く
     with SMBus(bus_number) as bus:
         for _ in range(retries):
             # I2Cの通常アドレス範囲（0x08 〜 0x77）をスキャン
-            for address in range(0x08, 0x78):
+            for address in range(min_add, max_add):
                 addr_str = f"0x{address:02x}"
                 if addr_str in devices:
                     continue
@@ -71,4 +77,4 @@ def scan_i2c_bus(bus_number=1, retries=3):
                     # 応答がない（機器が繋がっていない）場合はエラーになるのでスルー
                     pass
             time.sleep(0.05)
-    return sorted(devices)
+    return devices

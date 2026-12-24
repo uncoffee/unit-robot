@@ -1,6 +1,14 @@
 #include "default.hpp"
 #include <Adafruit_BME280.h>
 
+"
+////////////////////////////////////////////////////////////////////////////
+
+このプログラムは使用していません。
+現在は温湿度センサをファームウェアで中継せずに直接マイコンから通信する設計になっています。
+
+////////////////////////////////////////////////////////////////////////////
+"
 namespace unit {
     constexpr uint8_t name = 0x03; // roverのID（仮）
     constexpr uint8_t add = 0x0a; // 重複しなければなんでもいい。
@@ -42,6 +50,8 @@ namespace unit {
 
     void data_receive(uint8_t _=0) {
       calculat();
+      uint8_t observe_datas[4];
+      observe_datas
       i2c::result_set(temp, pres);
     }
     

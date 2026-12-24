@@ -1,4 +1,5 @@
 import importlib
+import json
 
 def create_instance(file_name:str, object_name:str, *args:any, **kwargs:any):
     try:
@@ -16,23 +17,31 @@ def create_instance(file_name:str, object_name:str, *args:any, **kwargs:any):
     except AttributeError:
         print(f"エラー: クラス '{object_name}' がモジュール内に見つかりません。")
 
-def id_to_name(num:int) -> str:
-    units_dict = {
-        1:"rover",
-        2:"mist",
-        3:"sensor",
-        4:"fan"
-
-    }
-    unit_name = units_dict.get(num)
-    return unit_name
-
 def list_mage(lisob:list[int]) -> str:
     result = ""
     for i in lisob:
-        result += f"{bin(i)}"
+        result += f"{i:08b}"
 
     return result
+
+def json_to_dict(file_path):
+    """
+    指定されたパスのJSONファイルを読み込み、辞書型として返す関数
+    :param file_path: JSONファイルのパス (例: 'data.json')
+    :return: 変換された辞書データ（エラー時はNone）
+    """
+    try:
+        with open(file_path, 'r', encoding='utf-8') as f:
+            # json.load() でファイルの中身を辞書（dict）に変換
+            data = json.load(f)
+            return data
+            
+    except FileNotFoundError:
+        print(f"[Error] ファイルが見つかりません: {file_path}")
+        return None
+    except json.JSONDecodeError as e:
+        print(f"[Error] JSONのパース（解析）に失敗しました: {e}")
+        return None
         
 
 

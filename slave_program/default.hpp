@@ -5,35 +5,6 @@
 #include <Wire.h>
 #include <avr/wdt.h>
 
-uint32_t generateRandom16Bits() {
-    // 0〜31の配列を用意（固定長なのでメモリ安全）
-    uint8_t indices[32];
-    for (uint8_t i = 0; i < 32; i++) {
-        indices[i] = i;
-    }
-
-    uint32_t result = 0;
-
-    // 16回だけランダムに選んで、選ばれた場所と後ろの要素を入れ替える
-    // （32回全部シャッフルする必要がないためさらに高速）
-    for (uint8_t i = 0; i < 16; i++) {
-        // i 〜 31 の範囲からランダムにインデックスを選ぶ
-        uint8_t j = random(i, 32);
-
-        // 選んだビット位置を取り出す
-        uint8_t bit_pos = indices[j];
-
-        // 選ばれた要素を先頭側(i)と入れ替えて、次からは選ばれないようにする
-        indices[j] = indices[i];
-        indices[i] = bit_pos;
-
-        // 該当ビットを1にする（1UL = unsigned long 32ビットの1）
-        result |= (1UL << bit_pos);
-    }
-
-    return result;
-}
-
 class task {
 private:
     void (*func)(uint8_t);
@@ -66,7 +37,7 @@ public:
     }
 };
 uint8_t task::_count = 0;
-static task* task::inst_list[task::MAX_TASK];
+task* task::inst_list[task::MAX_TASK];
 
 class timer {
 private:
@@ -109,13 +80,18 @@ namespace i2c {
     volatile uint8_t job_id;
     volatile uint8_t set_value;
 
-    volatile uint8_t fir_byte;
-    volatile uint8_t sec_byte;
+    const uint8_t* volatile listp = nullptr;
+    volatile uint8_t list_length = 0;
+
+    uint8_t onelist[1];
     
-    volatile bool i2c_flag;
+    volatile bool i2c_flag = false;
     
     // 受信処理
     void receiveEvent(int howMany) {
+        if (howMany < 1) {
+            return;
+        }
         job_id = Wire.read();
         
         if (howMany > 1) {
@@ -132,15 +108,29 @@ namespace i2c {
 
     // 送信処理
     void requestEvent() {
-        Wire.write(fir_byte);
-        Wire.write(sec_byte);
-        fir_byte = 0;
-        sec_byte = 0;
+        if (listp == nullptr) {
+            return;
+        }
+
+        for (uint8_t i = 0; i < list_length; i++) {
+            Wire.write(listp[i]);
+        }
+        listp = nullptr;
     }
 
-    void result_set(uint8_t first, uint8_t second=0) {
-        fir_byte = first;
-        sec_byte = second;
+    void send(const uint8_t* data, uint8_t len) {
+        noInterrupts();
+        listp = data;
+        list_length = len;
+        interrupts();
+    }
+
+    void send_one(uint8_t data) {
+        noInterrupts();
+        onelist[0] = data;
+        listp = onelist;
+        list_length = 1;
+        interrupts();
     }
 
     void run_program() {
@@ -155,12 +145,58 @@ namespace i2c {
 
 namespace default_program {
     constexpr uint8_t LED_PIN = 13;
-    uint8_t unit_name;
-    uint8_t slave_address;
+    uint8_t my_job_id = 0;
+    uint8_t slave_address = 0x08;
+
+    constexpr uint8_t unique_length = 4;
+    uint8_t unique_address[unique_length];
+
+    void make_unique_add() {
+        // 0〜31の配列を用意（固定長なのでメモリ安全）
+        uint8_t indices[32];
+        for (uint8_t i = 0; i < 32; i++) {
+            indices[i] = i;
+        }
+        uint32_t result = 0;
+
+        // 16回だけランダムに選んで、選ばれた場所と後ろの要素を入れ替える
+        // （32回全部シャッフルする必要がないためさらに高速）
+        for (uint8_t i = 0; i < 16; i++) {
+            // i 〜 31 の範囲からランダムにインデックスを選ぶ
+            uint8_t j = random(i, 32);
+
+            // 選んだビット位置を取り出す
+            uint8_t bit_pos = indices[j];
+
+            // 選ばれた要素を先頭側(i)と入れ替えて、次からは選ばれないようにする
+            indices[j] = indices[i];
+            indices[i] = bit_pos;
+
+            // 該当ビットを1にする（1UL = unsigned long 32ビットの1）
+            result |= (1UL << bit_pos);
+        }
+
+        unique_address[0] = result & 0xFF;
+        unique_address[1] = (result >> 8) & 0xFF;
+        unique_address[2] = (result >> 16) & 0xFF;
+        unique_address[3] = (result >> 24) & 0xFF;
+    }
+
+    void unique_add(uint8_t _ = 0) {
+        i2c::send(unique_address, unique_length);
+    }
     
-    void name(uint8_t _ = 0) {
-        i2c::result_set(unit_name);
-    } 
+    void job_id(uint8_t _ = 0) {
+        i2c::send_one(my_job_id);
+    }
+
+    void change_id(uint8_t address) {
+        Wire.end();
+        slave_address = address;
+        Wire.begin(slave_address);
+        Wire.onReceive(i2c::receiveEvent);
+        Wire.onRequest(i2c::requestEvent);
+    }
     
     void reboot(uint8_t _ = 0) {
         wdt_enable(WDTO_15MS);
@@ -171,24 +207,26 @@ namespace default_program {
         digitalWrite(LED_PIN, flag);
     }
   
-    void info(uint8_t name, uint8_t address) {
-        unit_name = name;
-        slave_address = address;
-    }
-  
-    void setup() {
+    void setup(uint8_t job) {
+        Wire.begin(slave_address);
         Wire.onReceive(i2c::receiveEvent);
         Wire.onRequest(i2c::requestEvent);
-        Wire.begin(slave_address); // 小文字の slave_address を使用
         Serial.begin(9600);
+        my_job_id = job;
         
         MCUSR = 0;
         wdt_disable();
+
         pinMode(LED_PIN, OUTPUT);
-        new task("自分の役職を発表", name);
-        new task("13pinのライト", led);
-        new task("rebootします", reboot);
+
         randomSeed(analogRead(A0));
+        make_unique_add();
+        
+        new task("コリジョン検知に固有アドレスの送信", unique_add);
+        new task("自分の役職を送信", job_id);
+        new task("スレーブアドレスの変更", change_id);
+        new task("基板上のLEDの点灯を制御", led);
+        new task("再起動させる", reboot);
     }
 }
 
