@@ -58,7 +58,10 @@ class I2C_class:
             return None
         return self.read(read_byte)
 
-def scan_i2c_bus(bus_number:int=1, retries:int=1, min_add=0x08, max_add=0x78) -> set[str]:
+def scan_i2c_bus(bus_number:int=1, retries:int=1, min_add=0x08, max_add=None) -> set[str]:
+    if max_add == None:
+        max_add = min_add + 1
+        
     devices = set()
     # I2Cバスを開く
     with SMBus(bus_number) as bus:

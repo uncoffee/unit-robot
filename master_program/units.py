@@ -4,9 +4,72 @@ from tool_box import list_mage, json_to_dict
 import time
 
 class UnitsDict(dict):
+    INIT_ADD = 0x08
+    MIN_ADD = 0x09
+    MAX_ADD = 0x18
+    UNITSLAVE_ID_SIZE = set(range(MIN_ADD, MAX_ADD))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.last_run_time = 0.0
+
     def _apply(self, action) -> None:
         for unit in self.values():
             action(unit)
+
+    def _register_unit(self, job_name: str, unit_inst) -> str:
+        key_num = 1
+        new_name = job_name
+        while new_name in self:
+            new_name = f"{job_name}({key_num})"
+            key_num += 1
+        self[new_name] = unit_inst
+        return new_name
+
+    def update(self, min_interval: float = 1.0) -> "UnitsDict":
+        time_now = time.time()
+        if time_now - self.last_run_time < min_interval:
+            print("再実行まで一秒以上間隔を空けて実行してください")
+            return self
+
+        self.last_run_time = time_now
+        scanned = scan_i2c_bus(min_add=self.INIT_ADD, max_add=self.MAX_ADD)
+        slaves_address = {int(addr, 16) for addr in scanned}
+        registered_adds = {unit.i2c.slave_id for unit in self.values()}
+
+        # すでにアドレス割り当て済みの未登録スレーブを検出して登録
+        for addr in sorted(slaves_address & self.UNITSLAVE_ID_SIZE):
+            if addr in registered_adds:
+                continue
+
+            job_id = units(addr)._who()
+            job_name = id_to_name(job_id)
+            class_object = CLASS_DICT.get(job_name)
+            if not class_object:
+                print(f"辞書に登録されていないユニットを検出しました (addr=0x{addr:02x}, job_id={job_id})")
+                continue
+
+            self._register_unit(job_name, class_object(addr))
+            registered_adds.add(addr)
+
+        # 初期アドレス(0x08)にある新規スレーブに空きアドレスを割り当てて登録
+        free_address = sorted(self.UNITSLAVE_ID_SIZE - slaves_address)
+        if self.INIT_ADD in slaves_address and free_address:
+            if UNKNOWN_INST._collision_check():
+                job_id = UNKNOWN_INST._who()
+                job_name = id_to_name(job_id)
+                class_object = CLASS_DICT.get(job_name)
+                if not class_object:
+                    print(f"辞書に登録されていないユニットを登録しようとしています (job_id={job_id})")
+                    return self
+
+                new_add = free_address[0]
+                if UNKNOWN_INST._change_id(new_add):
+                    self._register_unit(job_name, class_object(new_add))
+
+            else:
+                print("二機以上接続されています")
+        return self
 
     def reboot(self) -> None:
         self._apply(lambda unit: unit.reboot())
@@ -15,7 +78,7 @@ class UnitsDict(dict):
         self._apply(lambda unit: unit.led(switch))
 
     def open(self, *args, **keywords):
-        self._apply(lambda unit: unit.open(*args, **keywords))
+        pass
 
     def close(self) -> None:
         self.reboot()
@@ -149,82 +212,28 @@ def id_to_name(num:int | str | None) -> str | None:
     unit_name = job_id_dict.get(num)
     return unit_name
 
-INIT_ADD = 0x08
+INIT_ADD = UnitsDict.INIT_ADD
 UNKNOWN_INST = units(INIT_ADD) # 8番は最初の接続時に使うアドレス
 CLASS_DICT = {
     "rover":rover,
     "mist":mist,
     "fan":fan
 }
-UNITS_DICT = UnitsDict()
-MIN_ADD = 0x09
-MAX_ADD = 0x18
-UNITSLAVE_ID_SIZE = set(range(MIN_ADD, MAX_ADD))
-last_run_time = 0
-def setup(units_dict:UnitsDict=UNITS_DICT) -> UnitsDict:
-    global last_run_time
-    time_now = time.time()
-    if time_now - last_run_time < 1:
-        print("再実行まで一秒以上間隔を空けて実行してください")
-        return units_dict
 
-    last_run_time = time_now
-    scanned = scan_i2c_bus(min_add=INIT_ADD, max_add=MAX_ADD)
-    slaves_address = {int(addr, 16) for addr in scanned}
-    registered_adds = {unit.i2c.slave_id for unit in units_dict.values()}
-
-    # すでにアドレス割り当て済みの未登録スレーブを検出して登録
-    for addr in sorted(slaves_address & UNITSLAVE_ID_SIZE):
-        if addr in registered_adds:
-            continue
-
-        job_id = units(addr)._who()
-        job_name = id_to_name(job_id)
-        class_object = CLASS_DICT.get(job_name)
-        if not class_object:
-            print(f"辞書に登録されていないユニットを検出しました (addr=0x{addr:02x}, job_id={job_id})")
-            continue
-
-        units_dict[job_name] = class_object(addr)
-        registered_adds.add(addr)
-
-    # 初期アドレス(0x08)にある新規スレーブに空きアドレスを割り当てて登録
-    free_address = list(UNITSLAVE_ID_SIZE - slaves_address)
-    if INIT_ADD in slaves_address and free_address:
-        if UNKNOWN_INST._collision_check():
-            job_id = UNKNOWN_INST._who()
-            job_name = id_to_name(job_id)
-            class_object = CLASS_DICT.get(job_name)
-            if not class_object:
-                print(f"辞書に登録されていないユニットを登録しようとしています (job_id={job_id})")
-                return units_dict
-
-            new_add = free_address[0]
-            if UNKNOWN_INST._change_id(new_add):
-                # keyの重複回避
-                key_num = 1
-                new_name = job_name
-                while units_dict.get(new_name) != None:
-                    new_name = f"{job_name}({key_num})"
-                    key_num += 1
-                    
-                units_dict[new_name] = class_object(new_add)
-
-        else:
-            print("二機以上接続されています")
-    return units_dict
+def setup() -> UnitsDict:
+    return UnitsDict()
 
 if __name__ == "__main__":
     uni_dic = setup()
     try:
         while True:
             time.sleep(1)
-            uni_dic = setup(uni_dic)
+            uni_dic.update()
             print(uni_dic)
 
     except:
         pass
 
     finally:
-        uni_dic["rover"].led(True)
         uni_dic.close()
+
