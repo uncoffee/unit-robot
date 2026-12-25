@@ -108,14 +108,14 @@ namespace i2c {
 
     // 送信処理
     void requestEvent() {
-        if (listp == nullptr) {
+        const uint8_t* ptr = listp;
+        if (ptr == nullptr || list_length == 0) {
             return;
         }
 
-        for (uint8_t i = 0; i < list_length; i++) {
-            Wire.write(listp[i]);
-        }
+        Wire.write(ptr, list_length);
         listp = nullptr;
+        list_length = 0;
     }
 
     void send(const uint8_t* data, uint8_t len) {
@@ -134,9 +134,13 @@ namespace i2c {
     }
 
     void run_program() {
-        if(i2c_flag) {
-            task::search(job_id, set_value);
+        if (i2c_flag) {
+            noInterrupts();
+            uint8_t id = job_id;
+            uint8_t val = set_value;
             i2c_flag = false;
+            interrupts();
+            task::search(id, val);
         }
     }
 }

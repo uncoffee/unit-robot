@@ -1,6 +1,7 @@
 from pathlib import Path
 from i2c import I2C_class, scan_i2c_bus
 from tool_box import list_mage, json_to_dict
+import time
 
 class UnitsDict(dict):
     def _apply(self, action) -> None:
@@ -30,15 +31,21 @@ class units:
     def __init__(self, add):
         self.i2c = I2C_class(add)
 
-    def _collision_check(self) -> bool:
-        data = self.i2c.ask(units.COLLISION_CHECK, read_byte=units.CHECK_BYTES)
-        if not data:
-            return False
-        bits = list_mage(data)
-        if bits.count("1") == len(bits) / 2:
-            return True
-
-        return False
+    def _collision_check(self, checks:int=2) -> bool:
+        first_data = None
+        for _ in range(checks):
+            data = self.i2c.ask(units.COLLISION_CHECK, read_byte=units.CHECK_BYTES)
+            if not data:
+                return False
+            bits = list_mage(data)
+            print(f"1の個数：{bits.count('1')}, 全体の長さ：{len(bits)}")
+            if bits.count("1") != len(bits) / 2:
+                return False
+            if first_data is None:
+                first_data = data
+            elif data != first_data:
+                return False
+        return True
 
     def _who(self) -> int | None:
         data = self.i2c.ask(units.WHO, read_byte=1)
@@ -134,31 +141,90 @@ class fan(units):
 
 UNITJOB_FILE = Path(__file__).resolve().parent / "UnitJobID.json"
 job_id_dict = json_to_dict(UNITJOB_FILE)
-def id_to_name(num:int | str) -> str:
+def id_to_name(num:int | str | None) -> str | None:
+    if num is None or job_id_dict is None:
+        return None
     if type(num) == int:
         num = str(num)
     unit_name = job_id_dict.get(num)
     return unit_name
 
-UNKNOWN_INST = units(8) #8番は最初の接続時に使うアドレス
+INIT_ADD = 0x08
+UNKNOWN_INST = units(INIT_ADD) # 8番は最初の接続時に使うアドレス
 CLASS_DICT = {
     "rover":rover,
     "mist":mist,
     "fan":fan
 }
 UNITS_DICT = UnitsDict()
-slaves_address = set()
 MIN_ADD = 0x09
 MAX_ADD = 0x18
-UNITSLAVE_ID_SIZE = {str(i) for i in range(MIN_ADD, MAX_ADD)}
-def setup(units_dict:UnitsDict=UNITS_DICT):
-    slaves_address = scan_i2c_bus(min_add=MIN_ADD, max_add=MAX_ADD)
-    free_address = sorted(UNITSLAVE_ID_SIZE - slaves_address)
-    if slaves_address in 0x08 and free_address != set():
+UNITSLAVE_ID_SIZE = set(range(MIN_ADD, MAX_ADD))
+last_run_time = 0
+def setup(units_dict:UnitsDict=UNITS_DICT) -> UnitsDict:
+    global last_run_time
+    time_now = time.time()
+    if time_now - last_run_time < 1:
+        print("再実行まで一秒以上間隔を空けて実行してください")
+        return units_dict
+
+    last_run_time = time_now
+    scanned = scan_i2c_bus(min_add=INIT_ADD, max_add=MAX_ADD)
+    slaves_address = {int(addr, 16) for addr in scanned}
+    registered_adds = {unit.i2c.slave_id for unit in units_dict.values()}
+
+    # すでにアドレス割り当て済みの未登録スレーブを検出して登録
+    for addr in sorted(slaves_address & UNITSLAVE_ID_SIZE):
+        if addr in registered_adds:
+            continue
+
+        job_id = units(addr)._who()
+        job_name = id_to_name(job_id)
+        class_object = CLASS_DICT.get(job_name)
+        if not class_object:
+            print(f"辞書に登録されていないユニットを検出しました (addr=0x{addr:02x}, job_id={job_id})")
+            continue
+
+        units_dict[job_name] = class_object(addr)
+        registered_adds.add(addr)
+
+    # 初期アドレス(0x08)にある新規スレーブに空きアドレスを割り当てて登録
+    free_address = list(UNITSLAVE_ID_SIZE - slaves_address)
+    if INIT_ADD in slaves_address and free_address:
         if UNKNOWN_INST._collision_check():
-            job_name = id_to_name(UNKNOWN_INST._who())
+            job_id = UNKNOWN_INST._who()
+            job_name = id_to_name(job_id)
             class_object = CLASS_DICT.get(job_name)
             if not class_object:
-                print("辞書に登録されていないユニットを登録しようとしています")
-            units_dict[job_name] = class_object(int(free_address[0]))
+                print(f"辞書に登録されていないユニットを登録しようとしています (job_id={job_id})")
+                return units_dict
+
+            new_add = free_address[0]
+            if UNKNOWN_INST._change_id(new_add):
+                # keyの重複回避
+                key_num = 1
+                new_name = job_name
+                while units_dict.get(new_name) != None:
+                    new_name = f"{job_name}({key_num})"
+                    key_num += 1
+                    
+                units_dict[new_name] = class_object(new_add)
+
+        else:
+            print("二機以上接続されています")
     return units_dict
+
+if __name__ == "__main__":
+    uni_dic = setup()
+    try:
+        while True:
+            time.sleep(1)
+            uni_dic = setup(uni_dic)
+            print(uni_dic)
+
+    except:
+        pass
+
+    finally:
+        uni_dic["rover"].led(True)
+        uni_dic.close()
